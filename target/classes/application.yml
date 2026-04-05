@@ -1,0 +1,47 @@
+langchain4j:
+  open-ai:
+    chat-model:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      model-name: qwen-plus
+      api-key: sk-499a921a453745d5ba662e85cf86c85c
+      log-requests: true
+      log-responses: true
+    streaming-chat-model:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      model-name: qwen-plus
+      api-key: sk-499a921a453745d5ba662e85cf86c85c
+      log-requests: true
+      log-responses: true
+    embedding-model:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      model-name: text-embedding-v4
+      log-requests: true
+      log-responses: true
+      api-key: sk-499a921a453745d5ba662e85cf86c85c
+      max-segments-per-batch: 10
+      dimensions: 1536
+
+  milvus:
+    host: localhost
+    port: 19530
+    dimension: 1536
+    collection-name: volunteer_database
+
+logging:
+  level:
+    dev.langchain4j: debug
+
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/volunteer?serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true

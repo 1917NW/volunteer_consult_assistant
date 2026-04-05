@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSE 流式 AI 对话界面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "PingFang SC", "Microsoft Yahei", sans-serif;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 顶部导航 */
+        .header {
+            background: #fff;
+            padding: 12px 24px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            background: #4096ff;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        /* 对话区域 */
+        .chat-wrapper {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* 消息通用样式 */
+        .message {
+            display: flex;
+            gap: 12px;
+            max-width: 80%;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 用户消息 */
+        .user-msg {
+            align-self: flex-end;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #4096ff;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .user-bubble {
+            background: #4096ff;
+            color: white;
+            padding: 12px 16px;
+            border-radius: 18px 18px 4px 18px;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        /* AI 消息 */
+        .ai-msg {
+            align-self: flex-start;
+        }
+
+        .ai-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #e5e7eb;
+            color: #666;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .ai-bubble {
+            background: white;
+            color: #333;
+            padding: 12px 16px;
+            border-radius: 18px 18px 18px 4px;
+            line-height: 1.5;
+            word-wrap: break-word;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: flex;
+            gap: 4px;
+            padding: 8px 0;
+        }
+
+        .loading-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #999;
+            animation: bounce 1s infinite alternate;
+        }
+
+        .loading-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .loading-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-6px); }
+        }
+
+        /* 输入区域 */
+        .input-area {
+            padding: 16px 24px;
+            background: white;
+            box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .input-box {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+            background: #f5f7fa;
+            border-radius: 28px;
+            padding: 8px 20px;
+        }
+
+        #msg-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            background: transparent;
+            padding: 10px 0;
+            font-size: 16px;
+            resize: none;
+            height: 40px;
+            max-height: 120px;
+            line-height: 1.5;
+        }
+
+        #send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #4096ff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+
+        #send-btn:hover {
+            background: #3088ff;
+        }
+
+        #send-btn:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* 响应式适配 */
+        @media (max-width: 768px) {
+            .message {
+                max-width: 90%;
+            }
+        }
+    </style>
+</head>
+<body>
+<!-- 顶部导航 -->
+<div class="header">
+    <div class="header-icon">AI</div>
+    <div class="header-title">SSE 流式对话助手</div>
+</div>
+
+<!-- 对话区域 -->
+<div class="chat-wrapper" id="chat-wrapper">
+    <div class="message ai-msg">
+        <div class="ai-avatar">AI</div>
+        <div class="ai-bubble">你好！我支持 SSE 流式回复，有什么问题可以尽管问～</div>
+    </div>
+</div>
+
+<!-- 输入区域 -->
+<div class="input-area">
+    <div class="input-box">
+        <textarea id="msg-input" placeholder="请输入你的问题..." spellcheck="false"></textarea>
+        <button id="send-btn">➤</button>
+    </div>
+</div>
+
+<script>
+    // DOM 元素获取
+    const chatWrapper = document.getElementById('chat-wrapper');
+    const msgInput = document.getElementById('msg-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    const memoryId = crypto.randomUUID()
+
+    // 全局状态：是否正在流式接收数据
+    let isSSEStreaming = false;
+    // 存储当前的 SSE 连接（用于取消）
+    let currentSSE = null;
+
+    // 1. 自动调整输入框高度
+    msgInput.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = (Math.min(this.scrollHeight, 120) || 40) + 'px';
+    });
+
+    // 2. 添加消息到聊天界面
+    function addMessage(content, role) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${role === 'user' ? 'user-msg' : 'ai-msg'}`;
+
+        const avatarDiv = document.createElement('div');
+        avatarDiv.className = role === 'user' ? 'user-avatar' : 'ai-avatar';
+        avatarDiv.textContent = role === 'user' ? '你' : 'AI';
+
+        const bubbleDiv = document.createElement('div');
+        bubbleDiv.className = role === 'user' ? 'user-bubble' : 'ai-bubble';
+        bubbleDiv.innerHTML = content; // 支持换行解析
+
+        msgDiv.appendChild(avatarDiv);
+        msgDiv.appendChild(bubbleDiv);
+        chatWrapper.appendChild(msgDiv);
+
+        // 滚动到最新消息
+        chatWrapper.scrollTop = chatWrapper.scrollHeight;
+
+        return bubbleDiv; // 返回气泡元素，用于流式更新
+    }
+
+    // 3. SSE 流式请求核心函数
+    function sendSSERequest(userMessage, aiBubble) {
+        // 标记为正在流式传输
+        isSSEStreaming = true;
+        sendBtn.disabled = true;
+
+        // 1. 创建 SSE 连接（替换为你的真实 SSE 服务端地址）
+        // 注意：SSE 请求是 GET 方式，通过 URL 参数传递消息（或结合 Token 认证）
+        const sseUrl = `http://localhost:8080/chatStream?userMessage=${encodeURIComponent(userMessage)}&memoryId=${memoryId}`;
+        currentSSE = new EventSource(sseUrl);
+
+        // 2. 监听 SSE 消息（服务端推送的流式数据）
+        let fullResponse = '';
+        currentSSE.onmessage = function(event) {
+            console.log(event.data)
+            // 服务端返回 "done" 表示流式传输结束
+            if (event.data === '[DONE]') {
+                currentSSE.close();
+                isSSEStreaming = false;
+                sendBtn.disabled = false;
+                return;
+            }
+
+            // 拼接流式数据并更新界面（处理换行）
+            fullResponse += event.data.replace(/\n/g, '<br>');
+            aiBubble.innerHTML = fullResponse;
+            // 每次更新后滚动到最新位置
+            chatWrapper.scrollTop = chatWrapper.scrollHeight;
+        };
+
+        // 3. 监听 SSE 错误
+        currentSSE.onerror = function(error) {
+            currentSSE.close();
+            isSSEStreaming = false;
+            sendBtn.disabled = false;
+        };
+    }
+
+
+
+    // 5. 发送消息主逻辑
+    function sendMessage() {
+        const message = msgInput.value.trim();
+        // 校验：消息为空 或 正在流式传输时不发送
+        if (!message || isSSEStreaming) return;
+
+        // 清空输入框并恢复高度
+        msgInput.value = '';
+        msgInput.style.height = '40px';
+
+        // 添加用户消息到界面
+        addMessage(message.replace(/\n/g, '<br>'), 'user');
+
+        // 添加 AI 加载状态
+        const loadingHtml = `
+                <div class="loading">
+                    <div class="loading-dot"></div>
+                    <div class="loading-dot"></div>
+                    <div class="loading-dot"></div>
+                </div>
+            `;
+        const aiBubble = addMessage(loadingHtml, 'ai');
+
+        // 方式1：对接真实 SSE 服务端（注释掉方式2，打开此行）
+        sendSSERequest(message, aiBubble);
+
+    }
+
+    // 6. 事件绑定
+    // 发送按钮点击
+    sendBtn.addEventListener('click', sendMessage);
+    // 回车键发送（Shift+Enter 换行）
+    msgInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    // 7. 页面卸载时关闭 SSE 连接（防止内存泄漏）
+    window.addEventListener('beforeunload', function() {
+        if (currentSSE) {
+            currentSSE.close();
+        }
+    });
+
+    // 页面加载聚焦输入框
+    window.addEventListener('load', () => msgInput.focus());
+</script>
+</body>
+</html>
